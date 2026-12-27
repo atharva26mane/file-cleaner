@@ -32,18 +32,23 @@ jobs:
         run: npm ci && npm run typecheck && npm run lint
       - name: Signing key
         env:
-          KEY: ${{ secrets.CLEANER_KEYSTORE_BASE64 }}
+          KEY: ${{ secrets.CLEANER_KEY }}
         run: |
           if [ -n "$KEY" ]; then
-            echo "$KEY" | base64 -d > "$RUNNER_TEMP/release.jks"
+            # one secret: password, a colon, then the key file as text
+            KEY=$(printf '%s' "$KEY" | tr -d '[:space:]')
+            PASS=${KEY%%:*}
+            echo "::add-mask::$PASS"
+            printf '%s' "${KEY#*:}" | base64 -d > "$RUNNER_TEMP/release.jks"
+            keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$PASS" -alias cleaner > /dev/null || { echo "::error::The CLEANER_KEY secret was not pasted completely"; exit 1; }
+            echo "CLEANER_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+            echo "CLEANER_KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
             echo "CLEANER_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           else
             echo "::warning::No signing key yet. This build is a test only and is not released."
           fi
       - name: Build both apps
         env:
-          CLEANER_KEYSTORE_PASSWORD: ${{ secrets.CLEANER_KEYSTORE_PASSWORD }}
-          CLEANER_KEY_PASSWORD: ${{ secrets.CLEANER_KEYSTORE_PASSWORD }}
           CLEANER_KEY_ALIAS: cleaner
         run: |
           (cd app && npx expo prebuild --platform android --clean --no-install && cd android && ./gradlew assembleRelease --no-daemon)
