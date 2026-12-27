@@ -59,16 +59,24 @@ export function Swipe({ job, binCount, close, openBin, keepFolder }: {
   // eslint-disable-next-line react-hooks/refs
   latest.current = decide;
   // eslint-disable-next-line react-hooks/refs
-  const pan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => !busy.current && Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
-    onPanResponderMove: (_, g) => x.setValue(g.dx),
-    onPanResponderRelease: (_, g) => {
-      if (g.dx < -90 || (g.vx < -0.8 && g.dx < -30)) latest.current('delete');
-      else if (g.dx > 90 || (g.vx > 0.8 && g.dx > 30)) latest.current('keep');
-      else Animated.spring(x, { toValue: 0, useNativeDriver: false }).start();
-    },
-    onPanResponderTerminate: () => Animated.spring(x, { toValue: 0, useNativeDriver: false }).start(),
-  }), [x]);
+  const pan = useMemo(() => {
+    // Measured from where the finger first touched. PanResponder's own dx starts later, which loses fast flicks.
+    let from = 0;
+    let at = 0;
+    const back = () => Animated.spring(x, { toValue: 0, useNativeDriver: false }).start();
+    return PanResponder.create({
+      onStartShouldSetPanResponderCapture: (e) => { from = e.nativeEvent.pageX; at = Date.now(); return false; },
+      onMoveShouldSetPanResponder: (_, g) => !busy.current && Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderMove: (e) => x.setValue(e.nativeEvent.pageX - from),
+      onPanResponderRelease: (e) => {
+        const dx = e.nativeEvent.pageX - from;
+        const flick = Math.abs(dx) > 40 && Math.abs(dx) / Math.max(1, Date.now() - at) > 0.5;
+        if (Math.abs(dx) > 90 || flick) latest.current(dx < 0 ? 'delete' : 'keep');
+        else back();
+      },
+      onPanResponderTerminate: back,
+    });
+  }, [x]);
 
   const seen = files.slice(0, i);
   const tilt = x.interpolate({ inputRange: [-width, width], outputRange: ['-16deg', '16deg'] });
