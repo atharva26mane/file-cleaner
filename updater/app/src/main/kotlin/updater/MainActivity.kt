@@ -5,14 +5,18 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONObject
+import java.io.FileNotFoundException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
@@ -25,12 +29,14 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val pad = (24 * resources.displayMetrics.density).toInt()
-        text = TextView(this).apply { textSize = 20f; gravity = Gravity.CENTER; setPadding(0, 0, 0, pad) }
-        button = Button(this).apply { textSize = 17f; isAllCaps = false }
+        text = TextView(this).apply { textSize = 20f; setTextColor(INK); gravity = Gravity.CENTER; setPadding(0, 0, 0, pad) }
+        button = Button(this).apply { textSize = 17f; isAllCaps = false; setTextColor(Color.WHITE); backgroundTintList = ColorStateList.valueOf(NAVY) }
         setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(pad, pad, pad, pad)
+            setBackgroundColor(SKY); orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(pad, pad, pad, pad)
             addView(text); addView(button)
         })
+        val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(light, light)
         if (intent.action != RESULT) check()
     }
 
@@ -55,6 +61,7 @@ class MainActivity : Activity() {
                         packageManager.getLaunchIntentForPackage(APP)?.let(::startActivity)
                     }
                 }
+            } catch (e: FileNotFoundException) { show("No version has been released yet", "Try again") { check() }
             } catch (e: Exception) { show("Could not check. Is the internet on?", "Try again") { check() } }
         }
     }
@@ -107,11 +114,13 @@ class MainActivity : Activity() {
 
     private fun open(file: String) = (URL("$BASE/$file").openConnection() as HttpURLConnection).apply {
         connectTimeout = 15_000; readTimeout = 30_000; useCaches = false
+        if (responseCode == 404) throw FileNotFoundException(file)
         check(responseCode == 200) { "HTTP $responseCode" }
     }
 
     private companion object {
         const val APP = "com.badshah.filecleaner"
+        val SKY = Color.parseColor("#CFE3F5"); val INK = Color.parseColor("#10244A"); val NAVY = Color.parseColor("#12306B")
         const val RESULT = "updater.RESULT"
         const val BASE = "https://github.com/atharva26mane/file-cleaner/releases/latest/download"
     }
