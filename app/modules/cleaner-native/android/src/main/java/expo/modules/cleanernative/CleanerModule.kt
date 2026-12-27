@@ -207,7 +207,7 @@ class CleanerModule : Module() {
         }
       } catch (e: Exception) { null } ?: return null // damaged, locked or unknown: the screen shows an icon
       out.parentFile?.mkdirs()
-      val part = File.createTempFile("t", null, out.parentFile)
+      val part = File.createTempFile("thumb", null, out.parentFile)
       part.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
       part.renameTo(out)
     }
