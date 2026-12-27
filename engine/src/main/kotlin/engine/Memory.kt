@@ -21,6 +21,9 @@ class Memory(private val log: File) {
     private val asked = HashSet<String>()
     private var nextId = 1L
 
+    /** Paths marked as favourite in the phone's gallery. Read fresh at every scan. */
+    var favourites: Set<String> = emptySet()
+
     init {
         log.parentFile?.mkdirs()
         if (log.exists()) {
@@ -52,7 +55,8 @@ class Memory(private val log: File) {
         return Choice.NOT_SURE
     }
 
-    fun isProtected(i: Item) = isKept(i) || choiceFor(i) == Choice.KEEP || looksImportant(i.name)
+    fun folderChoice(path: String): Choice? = folders[path]
+    fun isProtected(i: Item) = isKept(i) || i.path in favourites || choiceFor(i) == Choice.KEEP || looksImportant(i.name)
 
     /** After 3 kept files in one folder, offer once to always keep that folder. */
     fun shouldOfferFolder(folder: String) =

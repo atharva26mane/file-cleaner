@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.cleanernative'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.cleanernative"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  // the cleaning logic, shared with its tests in /engine
+  sourceSets { main { java.srcDirs += "$projectDir/../../../../engine/src/main/kotlin" } }
+}
+
+dependencies {
+  implementation 'androidx.core:core:1.13.1'
+}

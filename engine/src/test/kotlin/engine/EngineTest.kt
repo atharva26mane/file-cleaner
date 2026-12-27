@@ -65,6 +65,15 @@ fun main() {
     val fake = put("Download/bill.pdf", "PK\u0003\u0004zipzip")
     check("a PDF that is really a package is flagged", riskOf(fake) != null && riskOf(File(dl, "PAN.pdf")) == null)
     check("photo.jpg.apk is flagged", riskOf(put("Download/photo.jpg.apk", "PK..")) != null)
+    mem.favourites = setOf(item("d.png").path)
+    check("a gallery favourite cannot be deleted", !c.toDelete(item("d.png")))
+    mem.favourites = emptySet()
+    val jobs = jobsOf(c.plan(items()))
+    check("files land in the right job", jobs.first { it.name == "PDFs" }.files.any { it.name == "DOC_2938.pdf" } && jobs.first { it.name == "Exact copies" }.safe)
+    check("no file is in two jobs", jobs.flatMap { it.files }.let { it.size == it.toSet().size })
+    val names = foldersOf(items(), root.path, min = 1).map { it.path.removePrefix(root.path + "/") }
+    check("folders are the ones a person knows", "Pictures/Screenshots" in names && "Android/media/com.whatsapp/WhatsApp/Media/w.jpg" !in names && "Download" in names && "DCIM/Camera" in names)
+    check("WhatsApp sub-folders join their parent", folderKey("/s/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent/a.jpg", "/s") == "/s/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images")
     root.deleteRecursively()
     println("$passed checks passed")
 }

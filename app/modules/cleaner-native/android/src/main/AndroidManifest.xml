@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+  <queries><package android:name="com.badshah.filecleaner.updater" /></queries>
+  <application>
+    <provider android:name="expo.modules.cleanernative.OpenFileProvider"
+      android:authorities="${applicationId}.openfile" android:exported="false" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/open_paths" />
+    </provider>
+  </application>
+</manifest>

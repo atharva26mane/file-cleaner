@@ -4,7 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /** [safe] comes already selected, [check] is for swiping, [kept] is never offered for deleting. */
-data class Plan(val safe: List<Item>, val check: List<Item>, val kept: List<Item>)
+data class Plan(val safe: List<Item>, val check: List<Item>, val kept: List<Item>, val copies: Set<String> = emptySet())
 
 class Cleaner(private val memory: Memory, val binDir: File) {
     private sealed interface Act
@@ -25,7 +25,7 @@ class Cleaner(private val memory: Memory, val binDir: File) {
                 // Not sure: only exact copies are ever suggested, the rest is left alone
             }
         }
-        return Plan(safe, check.sortedByDescending { it.size }, kept)
+        return Plan(safe, check.sortedByDescending { it.size }, kept, copies.mapTo(HashSet()) { it.path })
     }
 
     /** Files that are byte for byte the same as another one that stays. Protected files are never returned. */
@@ -72,6 +72,7 @@ class Cleaner(private val memory: Memory, val binDir: File) {
         }
         if (!now.renameTo(to)) return null
         memory.unbinned(id)
+        acts.removeAll { it is Deleted && it.id == id }
         return to.path
     }
 
@@ -97,7 +98,13 @@ class Cleaner(private val memory: Memory, val binDir: File) {
         return freed
     }
 
-    private fun hash(i: Item, limit: Long): String? = try {
+    private val hashes = HashMap<Pair<Item, Boolean>, String>()
+    private fun hash(i: Item, limit: Long): String? {
+        val key = i to (limit == Long.MAX_VALUE)
+        return hashes[key] ?: read(i, limit)?.also { hashes[key] = it }
+    }
+
+    private fun read(i: Item, limit: Long): String? = try {
         val md = MessageDigest.getInstance("SHA-256")
         File(i.path).inputStream().use { s ->
             val buf = ByteArray(65536); var left = limit

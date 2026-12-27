@@ -3,3 +3,5 @@ build/
 node_modules/
 *.jks
 local.properties
+/app/android/
+.expo/
