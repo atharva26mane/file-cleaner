@@ -2,7 +2,7 @@ name: Build
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'smoke*']
   workflow_dispatch:
 concurrency:
   group: build-${{ github.ref }}
@@ -76,3 +76,27 @@ jobs:
             const fs=require("fs"),c=require("crypto"),b=fs.readFileSync("out/file-cleaner.apk"),v=process.argv[1],[a,m,p]=v.split(".").map(Number);
             fs.writeFileSync("out/latest.json",JSON.stringify({versionCode:a*10000+m*100+p,versionName:v,apk:"file-cleaner.apk",sha256:c.createHash("sha256").update(b).digest("hex"),size:b.length}))' "$V"
           gh release create "v$V" out/file-cleaner.apk out/file-cleaner-updater.apk out/latest.json --title "File Cleaner $V" --generate-notes --target "$GITHUB_SHA"
+  phone:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: { actions: read, contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: out }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get install -y -q imagemagick > /dev/null
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 scripts/smoke.py
+      - if: always()
+        run: for f in shots/*.jpg; do echo "=IMG $(basename $f .jpg) $(base64 -w0 $f)"; done
