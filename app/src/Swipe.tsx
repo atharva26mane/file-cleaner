@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Easing, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { FileItem, Job, native } from './cleaner';
+import { swipeGesture } from './gesture';
 import { Back, Button, C, count, day, mb, T, Thumb, usePreview } from './ui';
 
 /** One file at a time. Left = delete, right = keep. */
@@ -54,29 +55,12 @@ export function Swipe({ job, binCount, close, openBin, keepFolder }: {
     busy.current = false;
   };
 
-  const latest = useRef(decide);
   // the gesture is made once, so it always calls the newest version of decide
+  const latest = useRef(decide);
+  useEffect(() => { latest.current = decide; });
+  // the refs are only read while a finger moves, never while drawing
   // eslint-disable-next-line react-hooks/refs
-  latest.current = decide;
-  // eslint-disable-next-line react-hooks/refs
-  const pan = useMemo(() => {
-    // Measured from where the finger first touched. PanResponder's own dx starts later, which loses fast flicks.
-    let from = 0;
-    let at = 0;
-    const back = () => Animated.spring(x, { toValue: 0, useNativeDriver: false }).start();
-    return PanResponder.create({
-      onStartShouldSetPanResponderCapture: (e) => { from = e.nativeEvent.pageX; at = Date.now(); return false; },
-      onMoveShouldSetPanResponder: (_, g) => !busy.current && Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
-      onPanResponderMove: (e) => x.setValue(e.nativeEvent.pageX - from),
-      onPanResponderRelease: (e) => {
-        const dx = e.nativeEvent.pageX - from;
-        const flick = Math.abs(dx) > 40 && Math.abs(dx) / Math.max(1, Date.now() - at) > 0.5;
-        if (Math.abs(dx) > 90 || flick) latest.current(dx < 0 ? 'delete' : 'keep');
-        else back();
-      },
-      onPanResponderTerminate: back,
-    });
-  }, [x]);
+  const [pan] = useState(() => swipeGesture(x, latest, busy));
 
   const seen = files.slice(0, i);
   const tilt = x.interpolate({ inputRange: [-width, width], outputRange: ['-16deg', '16deg'] });
